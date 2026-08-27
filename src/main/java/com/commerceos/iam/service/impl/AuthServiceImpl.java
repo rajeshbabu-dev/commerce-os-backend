@@ -5,10 +5,12 @@ import com.commerceos.iam.dto.request.LoginRequestDto;
 import com.commerceos.iam.dto.request.SignupRequestDto;
 import com.commerceos.iam.dto.response.AuthResponseDto;
 import com.commerceos.iam.dto.response.UserResponseDto;
+import com.commerceos.iam.entity.Organization;
 import com.commerceos.iam.entity.Role;
 import com.commerceos.iam.entity.User;
 import com.commerceos.iam.redis.LoginRateLimiter;
 import com.commerceos.iam.redis.RefreshTokenRedisService;
+import com.commerceos.iam.repository.OrganizationRepository;
 import com.commerceos.iam.repository.RoleRepository;
 import com.commerceos.iam.repository.UserRepository;
 import com.commerceos.iam.service.AuthService;
@@ -40,11 +42,15 @@ public class AuthServiceImpl implements AuthService {
 
   private final UserRepository userRepository;
   private final RoleRepository roleRepository;
+  private final OrganizationRepository organizationRepository;
   private final RefreshTokenRedisService refreshTokenRedisService;
   private final LoginRateLimiter loginRateLimiter;
   private final JwtUtil jwtUtil;
   private final PasswordEncoder passwordEncoder;
   private final AuthenticationManager authenticationManager;
+
+  private static final UUID DEFAULT_ORG_ID =
+      UUID.fromString("00000000-0000-0000-0000-000000000001");
 
   @Override
   @Transactional
@@ -127,21 +133,48 @@ public class AuthServiceImpl implements AuthService {
                     new ResourceNotFoundException(
                         "ROLE_NOT_FOUND", "Role not configured: " + finalRoleName));
 
+    String companyName =
+        (request.companyName() != null && !request.companyName().isBlank())
+            ? request.companyName().trim()
+            : null;
+    UUID orgId = DEFAULT_ORG_ID;
+
+    if ("ADMIN".equals(requestedRole) && companyName != null) {
+      String slug = companyName.toLowerCase().replaceAll("[^a-z0-9]+", "-");
+      if (slug.startsWith("-")) slug = slug.substring(1);
+      if (slug.endsWith("-")) slug = slug.substring(0, slug.length() - 1);
+      if (slug.isBlank()) slug = "org";
+      slug = slug + "-" + UUID.randomUUID().toString().substring(0, 6);
+
+      Organization organization =
+          Organization.builder().name(companyName).slug(slug).plan("ENTERPRISE").build();
+      Organization savedOrg = organizationRepository.save(organization);
+      orgId = savedOrg.getId();
+    } else if ("VIEWER".equals(requestedRole) && companyName != null) {
+      orgId =
+          organizationRepository
+              .findByNameIgnoreCase(companyName)
+              .map(Organization::getId)
+              .orElse(DEFAULT_ORG_ID);
+    }
+
     User user =
         User.builder()
             .username(request.username())
             .email(request.email())
             .passwordHash(passwordEncoder.encode(request.password()))
             .roles(Set.of(targetRole))
-            .companyName(request.companyName() != null ? request.companyName().trim() : null)
+            .companyName(companyName)
+            .organizationId(orgId)
             .build();
 
     User savedUser = userRepository.save(user);
     loginRateLimiter.clearSignupAttempts(clientIp);
     log.info(
-        "Public user self-registered successfully with ID: {} and role: {}",
+        "Public user self-registered successfully with ID: {}, role: {}, organizationId: {}",
         savedUser.getId(),
-        finalRoleName);
+        finalRoleName,
+        orgId);
 
     return savedUser;
   }

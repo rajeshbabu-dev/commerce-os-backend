@@ -57,6 +57,9 @@ public class User implements UserDetails {
   @Column(name = "company_name")
   private String companyName;
 
+  @Column(name = "organization_id")
+  private UUID organizationId;
+
   @PrePersist
   protected void onCreate() {
     createdAt = LocalDateTime.now();
