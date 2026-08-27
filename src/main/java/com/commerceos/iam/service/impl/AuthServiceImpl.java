@@ -105,25 +105,43 @@ public class AuthServiceImpl implements AuthService {
           "USERNAME_ALREADY_EXISTS", "A user with this username already exists");
     }
 
-    Role viewerRole =
+    String requestedRole =
+        (request.role() != null && !request.role().isBlank())
+            ? request.role().trim().toUpperCase()
+            : "VIEWER";
+    if (!"ADMIN".equals(requestedRole) && !"VIEWER".equals(requestedRole)) {
+      requestedRole = "VIEWER";
+    }
+
+    if ("ADMIN".equals(requestedRole)
+        && (request.companyName() == null || request.companyName().isBlank())) {
+      throw new IllegalArgumentException("Company / Store name is required for Admin registration");
+    }
+
+    String finalRoleName = requestedRole;
+    Role targetRole =
         roleRepository
-            .findByName("VIEWER")
+            .findByName(finalRoleName)
             .orElseThrow(
                 () ->
                     new ResourceNotFoundException(
-                        "ROLE_NOT_FOUND", "Default VIEWER role not configured"));
+                        "ROLE_NOT_FOUND", "Role not configured: " + finalRoleName));
 
     User user =
         User.builder()
             .username(request.username())
             .email(request.email())
             .passwordHash(passwordEncoder.encode(request.password()))
-            .roles(Set.of(viewerRole))
+            .roles(Set.of(targetRole))
+            .companyName(request.companyName() != null ? request.companyName().trim() : null)
             .build();
 
     User savedUser = userRepository.save(user);
     loginRateLimiter.clearSignupAttempts(clientIp);
-    log.info("Public user self-registered successfully with ID: {}", savedUser.getId());
+    log.info(
+        "Public user self-registered successfully with ID: {} and role: {}",
+        savedUser.getId(),
+        finalRoleName);
 
     return savedUser;
   }

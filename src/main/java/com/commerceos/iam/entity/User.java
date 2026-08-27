@@ -54,6 +54,9 @@ public class User implements UserDetails {
   @Column(name = "deactivated_at")
   private LocalDateTime deactivatedAt;
 
+  @Column(name = "company_name")
+  private String companyName;
+
   @PrePersist
   protected void onCreate() {
     createdAt = LocalDateTime.now();
