@@ -13,4 +13,9 @@ public record SignupRequestDto(
         @Size(min = 8, message = "Password must be at least 8 characters")
         String password,
     String role,
-    String companyName) {}
+    String companyName) {
+
+  public SignupRequestDto(String username, String email, String password) {
+    this(username, email, password, "VIEWER", null);
+  }
+}
