@@ -13,7 +13,19 @@ public record UserResponseDto(
     String email,
     boolean enabled,
     Set<String> roles,
-    LocalDateTime createdAt) {
+    LocalDateTime createdAt,
+    String companyName,
+    UUID organizationId) {
+
+  public UserResponseDto(
+      UUID id,
+      String username,
+      String email,
+      boolean enabled,
+      Set<String> roles,
+      LocalDateTime createdAt) {
+    this(id, username, email, enabled, roles, createdAt, null, null);
+  }
 
   public static UserResponseDto fromEntity(User user) {
     Set<String> roleNames =
@@ -26,6 +38,8 @@ public record UserResponseDto(
         user.getEmail(),
         user.isEnabled(),
         roleNames,
-        user.getCreatedAt());
+        user.getCreatedAt(),
+        user.getCompanyName(),
+        user.getOrganizationId());
   }
 }
