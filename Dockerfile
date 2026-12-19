@@ -24,7 +24,7 @@ RUN --mount=type=cache,target=/root/.m2 chmod +x mvnw && ./mvnw dependency:go-of
 
 # Copy source code and build
 COPY src/ ./src/
-RUN --mount=type=cache,target=/root/.m2 ./mvnw package -DskipTests -Dspotless.check.skip=true -Dspotless.apply.skip=true -T1C -B
+RUN --mount=type=cache,target=/root/.m2 ./mvnw package -DskipTests -Dspotless.check.skip=true -B
 
 # -- Stage 2: Run -------------------------------------------------------------
 FROM eclipse-temurin:21-jre-jammy AS runtime

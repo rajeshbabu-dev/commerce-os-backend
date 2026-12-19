@@ -23,6 +23,7 @@
         <logstash-logback-encoder.version>9.0</logstash-logback-encoder.version>
         <springdoc.version>2.8.17</springdoc.version>
         <commons-compress.version>1.28.0</commons-compress.version>
+        <spotless.check.skip>false</spotless.check.skip>
     </properties>
 
     <dependencyManagement>
@@ -198,6 +199,7 @@
                 <artifactId>spotless-maven-plugin</artifactId>
                 <version>2.43.0</version>
                 <configuration>
+                    <skip>${spotless.check.skip}</skip>
                     <lineEndings>UNIX</lineEndings>
                     <java>
                         <googleJavaFormat>
