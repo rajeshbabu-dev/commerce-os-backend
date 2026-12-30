@@ -2,7 +2,9 @@ package com.commerceos.iam.redis;
 
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -22,6 +24,7 @@ import org.springframework.stereotype.Component;
  * <p>Per 07-SECURITY-AND-ACCESS.md §4: "More than 5 failed logins in a short window blocks further
  * attempts temporarily."
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class LoginRateLimiter {
@@ -91,30 +94,47 @@ public class LoginRateLimiter {
    * @return {@code true} if the IP has exceeded the maximum allowed signup attempts
    */
   public boolean recordSignupAttempt(String ip) {
-    String key = SIGNUP_KEY_PREFIX + ip;
-    Long attempt = stringRedisTemplate.opsForValue().increment(key);
+    try {
+      String key = SIGNUP_KEY_PREFIX + ip;
+      Long attempt = stringRedisTemplate.opsForValue().increment(key);
 
-    if (attempt != null && attempt == 1) {
-      stringRedisTemplate.expire(key, Duration.ofMinutes(signupWindowMinutes));
+      if (attempt != null && attempt == 1) {
+        stringRedisTemplate.expire(key, Duration.ofMinutes(signupWindowMinutes));
+      }
+
+      return attempt != null && attempt > signupMaxAttempts;
+    } catch (DataAccessException ex) {
+      log.warn(
+          "Redis unavailable while recording signup attempt for IP {}: {}", ip, ex.getMessage());
+      return false;
     }
-
-    return attempt != null && attempt > signupMaxAttempts;
   }
 
   /** Returns {@code true} if the IP is currently rate-limited for signup. */
   public boolean isSignupBlocked(String ip) {
-    String key = SIGNUP_KEY_PREFIX + ip;
-    String value = stringRedisTemplate.opsForValue().get(key);
-    if (value == null) {
+    try {
+      String key = SIGNUP_KEY_PREFIX + ip;
+      String value = stringRedisTemplate.opsForValue().get(key);
+      if (value == null) {
+        return false;
+      }
+      int attempts = Integer.parseInt(value);
+      return attempts > signupMaxAttempts;
+    } catch (DataAccessException ex) {
+      log.warn(
+          "Redis unavailable while checking signup rate limit for IP {}: {}", ip, ex.getMessage());
       return false;
     }
-    int attempts = Integer.parseInt(value);
-    return attempts > signupMaxAttempts;
   }
 
   /** Clears the signup rate-limit counter for the given IP. */
   public void clearSignupAttempts(String ip) {
-    String key = SIGNUP_KEY_PREFIX + ip;
-    stringRedisTemplate.delete(key);
+    try {
+      String key = SIGNUP_KEY_PREFIX + ip;
+      stringRedisTemplate.delete(key);
+    } catch (DataAccessException ex) {
+      log.warn(
+          "Redis unavailable while clearing signup attempts for IP {}: {}", ip, ex.getMessage());
+    }
   }
 }
