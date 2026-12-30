@@ -44,10 +44,10 @@ USER commerceos
 
 EXPOSE 8080
 
-# JVM options: reduce memory footprint for container
+# JVM options: reduce memory footprint for container (512 MB free-tier safe)
 ENTRYPOINT ["java", \
   "-XX:+UseContainerSupport", \
-  "-XX:MaxRAMPercentage=75.0", \
-  "-XX:InitialRAMPercentage=50.0", \
+  "-XX:MaxRAMPercentage=65.0", \
+  "-XX:InitialRAMPercentage=30.0", \
   "-Djava.security.egd=file:/dev/./urandom", \
   "-jar", "app.jar"]
