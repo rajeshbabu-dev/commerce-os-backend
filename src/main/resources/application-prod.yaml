@@ -43,10 +43,13 @@ spring:
     username: ${PROD_RABBITMQ_USERNAME:${SPRING_RABBITMQ_USERNAME:guest}}
     password: ${PROD_RABBITMQ_PASSWORD:${SPRING_RABBITMQ_PASSWORD:guest}}
     virtual-host: ${PROD_RABBITMQ_VIRTUAL_HOST:${SPRING_RABBITMQ_VIRTUAL_HOST:/}}
+    connection-timeout: 10000
     ssl:
       enabled: ${PROD_RABBITMQ_SSL:${SPRING_RABBITMQ_SSL:false}}
     listener:
       simple:
+        auto-startup: ${PROD_RABBITMQ_AUTO_STARTUP:true}
+        missing-queues-fatal: false
         retry:
           enabled: true
           initial-interval: 1s
@@ -90,6 +93,11 @@ management:
   endpoint:
     health:
       show-details: always
+  health:
+    rabbit:
+      enabled: ${PROD_RABBITMQ_HEALTH_CHECK:false}
+    redis:
+      enabled: ${PROD_REDIS_HEALTH_CHECK:false}
 
 # Logging
 logging:

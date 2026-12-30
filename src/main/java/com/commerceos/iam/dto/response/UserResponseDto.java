@@ -34,7 +34,7 @@ public record UserResponseDto(
             : Set.of();
     return new UserResponseDto(
         user.getId(),
-        user.getUsername(),
+        user.getDisplayName(),
         user.getEmail(),
         user.isEnabled(),
         roleNames,
